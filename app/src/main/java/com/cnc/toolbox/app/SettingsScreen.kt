@@ -50,7 +50,7 @@ object AppSettingsState {
     private val _mistralApiKey = MutableStateFlow("")
     val mistralApiKey = _mistralApiKey.asStateFlow()
 
-    private val _selectedAiModel = MutableStateFlow("codestral-latest")
+    private val _selectedAiModel = MutableStateFlow("gemini-3.8-flash")
     val selectedAiModel = _selectedAiModel.asStateFlow()
 
     // Адрес RAG-сервера и каталога мануалов
@@ -63,7 +63,7 @@ object AppSettingsState {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _mistralApiKey.value = prefs.getString("mistral_api_key", "") ?: ""
         _isAiAssistantEnabled.value = prefs.getBoolean("is_ai_enabled", false)
-        _selectedAiModel.value = prefs.getString("selected_ai_model", "codestral-latest") ?: "codestral-latest"
+        _selectedAiModel.value = prefs.getString("selected_ai_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
         _backendUrl.value = prefs.getString("backend_url", "https://cnc.3dvex.ru") ?: "https://cnc.3dvex.ru"
         _useDynamicColors.value = prefs.getBoolean("dynamic_colors", true)
 
@@ -132,10 +132,10 @@ fun SettingsScreen(
     var isTestingConnection by remember { mutableStateOf(false) }
 
     val availableModels = listOf(
-        "codestral-latest" to "Codestral 22B (Рекомендуется: код, циклы, макросы Fanuc/Sinumerik)",
-        "ministral-14b-latest" to "Ministral 14B (Быстрая модель для консультаций и алармов)",
-        "mistral-small-latest" to "Mistral Small (Сбалансированная модель)",
-        "mistral-medium-latest" to "Mistral Medium (Углублённый инженерный анализ)"
+        "gemini-3.8-flash" to "⭐ Gemini 3.8 Flash (AGY Сервер — Рекомендуется: умная и быстрая)",
+        "codestral-latest" to "⚡ Codestral 22B (Mistral Сервер — Код, циклы и макросы Fanuc/Sinumerik)",
+        "ministral-14b-latest" to "🚀 Ministral 14B (Mistral Сервер — Быстрые консультации и алармы)",
+        "mistral-large-latest" to "🧠 Mistral Large (Mistral Сервер — Глубокий инженерный анализ)"
     )
 
     Scaffold(
@@ -237,31 +237,31 @@ fun SettingsScreen(
                             }
                         }
 
-                        // Кнопка проверки ключа
+                        // Кнопка проверки связи с сервером и моделью
                         Button(
                             onClick = {
                                 isTestingConnection = true
                                 testStatus = null
                                 scope.launch {
-                                    val res = MistralApiClient.testConnection(keyInput.trim(), currentModel)
+                                    val res = com.cnc.toolbox.app.ai.CncRagApiClient.testConnection(currentBackendUrl, currentModel)
                                     isTestingConnection = false
                                     res.onSuccess { msg ->
                                         testStatus = true to msg
                                     }.onFailure { err ->
-                                        testStatus = false to (err.message ?: "Ошибка подключения")
+                                        testStatus = false to (err.message ?: "Ошибка подключения к серверу")
                                     }
                                 }
                             },
-                            enabled = keyInput.isNotBlank() && !isTestingConnection,
+                            enabled = !isTestingConnection,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (isTestingConnection) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Проверка связи...")
+                                Text("Проверка связи с сервером...")
                             } else {
-                                Text("Проверить подключение к API")
+                                Text("Проверить связь с сервером и моделью")
                             }
                         }
 

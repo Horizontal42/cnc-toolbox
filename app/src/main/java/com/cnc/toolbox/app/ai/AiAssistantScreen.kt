@@ -65,7 +65,7 @@ fun AiAssistantScreen(
         )
     }
 
-    if (!isAiEnabled || apiKey.isBlank()) {
+    if (!isAiEnabled) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -95,11 +95,7 @@ fun AiAssistantScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (!isAiEnabled) {
-                            "Модуль ИИ-помощника отключен. Включите его в настройках приложения и укажите ключ Mistral API."
-                        } else {
-                            "Для работы требуется указать ключ Mistral API в настройках приложения."
-                        },
+                        text = "Модуль ИИ-помощника отключен. Вы можете включить его в настройках приложения для консультаций по стойкам ЧПУ, кодам и режимам обработки.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                         fontSize = 14.sp
