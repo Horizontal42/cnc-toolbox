@@ -55,7 +55,7 @@ object DocsRepository {
     suspend fun fetchDocWithToc(baseUrl: String, docId: String): Result<DocBookItem> = withContext(Dispatchers.IO) {
         val trimmedUrl = baseUrl.trimEnd('/')
         try {
-            val url = URL("$trimmedUrl/api/v1/docs/$docId")
+            val url = URL("$trimmedUrl/api/v1/docs/$docId/toc")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
@@ -80,14 +80,21 @@ object DocsRepository {
                     )
                 }
 
+                // Дополнительно получаем метаданные книги из каталога
+                val catalogItem = getOfflineCatalog().find { it.id == docId }
+                val title = obj.optString("title", catalogItem?.title ?: docId)
+                val category = obj.optString("category", catalogItem?.category ?: "general")
+                val controller = obj.optString("controller", catalogItem?.controller ?: "General")
+                val description = obj.optString("description", catalogItem?.description ?: "")
+
                 return@withContext Result.success(
                     DocBookItem(
-                        id = obj.optString("id"),
-                        title = obj.optString("title"),
-                        category = obj.optString("category"),
-                        controller = obj.optString("controller"),
-                        description = obj.optString("description", ""),
-                        totalSections = obj.optInt("total_sections", tocList.size),
+                        id = docId,
+                        title = title,
+                        category = category,
+                        controller = controller,
+                        description = description,
+                        totalSections = tocList.size,
                         rawToc = tocList
                     )
                 )

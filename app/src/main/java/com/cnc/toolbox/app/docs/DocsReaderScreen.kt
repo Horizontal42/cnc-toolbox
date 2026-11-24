@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cnc.toolbox.app.AppSettingsState
+import com.cnc.toolbox.app.ui.CncMarkdownText
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,50 +247,12 @@ fun DocsReaderScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Текст содержимого с моноширинными вставками для кодов
-                        val paragraphs = section.content.split("\n\n")
-                        for (paragraph in paragraphs) {
-                            val trimmed = paragraph.trim()
-                            if (trimmed.isEmpty()) continue
-
-                            if (trimmed.startsWith("```") || trimmed.contains("G71") || trimmed.contains("G76") ||
-                                trimmed.contains("CYCLE95") || trimmed.contains("#1 =") || trimmed.contains("N10") ||
-                                trimmed.contains("G65 P") || trimmed.contains("CYCL DEF")
-                            ) {
-                                // Блок программного кода или параметров
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF121212),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = trimmed.removePrefix("```").removeSuffix("```").trim(),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 13.sp,
-                                        color = Color(0xFF81C784),
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-                            } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-                                Text(
-                                    text = trimmed,
-                                    fontSize = 15.sp,
-                                    lineHeight = 22.sp,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.padding(vertical = 3.dp)
-                                )
-                            } else {
-                                Text(
-                                    text = trimmed,
-                                    fontSize = 15.sp,
-                                    lineHeight = 23.sp,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                )
-                            }
-                        }
+                        // Форматированный текст документации с поддержкой G-кодов, таблиц и списков
+                        CncMarkdownText(
+                            markdown = section.content,
+                            textColor = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Spacer(modifier = Modifier.height(24.dp))
 

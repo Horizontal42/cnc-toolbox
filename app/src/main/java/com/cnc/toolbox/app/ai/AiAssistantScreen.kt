@@ -10,9 +10,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.cnc.toolbox.app.ui.CncMarkdownText
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -112,11 +114,18 @@ fun AiAssistantScreen(
         return
     }
 
+    LaunchedEffect(messages.size, isLoading) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.size - 1)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .imePadding()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Верхняя информационная строка
         Row(
@@ -189,35 +198,38 @@ fun AiAssistantScreen(
                             .padding(12.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = msg.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                color = when {
-                                    msg.isError -> Color(0xFFFF8B8B)
-                                    msg.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                            val textColor = when {
+                                msg.isError -> Color(0xFFFF8B8B)
+                                msg.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+
+                            CncMarkdownText(
+                                markdown = msg.text,
+                                textColor = textColor,
+                                isUser = msg.isUser
                             )
 
-                            // Отображение подтянутых фрагментов RAG (если есть)
+                            // Отображение подтянутых фрагментов RAG или источников из интернета
                             if (msg.ragSources.isNotEmpty()) {
+                                val isWeb = msg.ragSources.any { it.contains("http") || it.contains("Интернет") || it.contains("Web") }
+                                val badgeColor = if (isWeb) Color(0xFF52B788) else Color(0xFF00B4D8)
+
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier.padding(top = 4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = "RAG",
-                                        tint = Color(0xFF00B4D8),
+                                        imageVector = if (isWeb) Icons.Default.Public else Icons.Default.AutoAwesome,
+                                        contentDescription = if (isWeb) "Web Search" else "RAG",
+                                        tint = badgeColor,
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
-                                        text = "RAG: " + msg.ragSources.joinToString(", "),
+                                        text = (if (isWeb) "Интернет-поиск: " else "RAG: ") + msg.ragSources.joinToString(", "),
                                         fontSize = 10.sp,
-                                        color = Color(0xFF00B4D8),
+                                        color = badgeColor,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2
                                     )
@@ -270,39 +282,47 @@ fun AiAssistantScreen(
 
                     isLoading = true
                     scope.launch {
-                        listState.animateScrollToItem(messages.size - 1)
+                        try {
+                            val previousHistory = messages
+                                .filter { !it.isError }
+                                .dropLast(1) // Исключаем текущий запрос, отправляемый отдельно
+                                .map { ChatMessage(if (it.isUser) "user" else "assistant", it.text) }
 
-                        val history = messages
-                            .filter { !it.isError }
-                            .map { ChatMessage(if (it.isUser) "user" else "assistant", it.text) }
-
-                        val result = MistralApiClient.sendMessage(
-                            apiKey = apiKey,
-                            model = currentModel,
-                            history = history,
-                            userMessage = textToSend
-                        )
-
-                        isLoading = false
-                        result.onSuccess { response ->
-                            messages.add(
-                                UiChatMessage(
-                                    isUser = false,
-                                    text = response.text,
-                                    ragSources = response.ragSources
-                                )
+                            val result = MistralApiClient.sendMessage(
+                                apiKey = apiKey,
+                                model = currentModel,
+                                history = previousHistory,
+                                userMessage = textToSend
                             )
-                        }.onFailure { err ->
+
+                            result.onSuccess { response ->
+                                messages.add(
+                                    UiChatMessage(
+                                        isUser = false,
+                                        text = response.text,
+                                        ragSources = response.ragSources
+                                    )
+                                )
+                            }.onFailure { err ->
+                                messages.add(
+                                    UiChatMessage(
+                                        isUser = false,
+                                        text = "⚠️ Ошибка: ${err.message}",
+                                        isError = true
+                                    )
+                                )
+                            }
+                        } catch (e: Exception) {
                             messages.add(
                                 UiChatMessage(
                                     isUser = false,
-                                    text = "⚠️ Ошибка: ${err.message}",
+                                    text = "⚠️ Ошибка: ${e.localizedMessage ?: e.message}",
                                     isError = true
                                 )
                             )
+                        } finally {
+                            isLoading = false
                         }
-
-                        listState.animateScrollToItem(messages.size - 1)
                     }
                 },
                 modifier = Modifier
