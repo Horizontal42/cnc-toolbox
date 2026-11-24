@@ -1,18 +1,16 @@
 package com.cnc.toolbox.app.ai
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,9 +26,9 @@ import kotlinx.coroutines.launch
 
 object AiAssistantFeature : CncFeature {
     override val id = "ai_assistant"
-    override val title = "ИИ Ассистент ЧПУ (Mistral)"
+    override val title = "ИИ Ассистент ЧПУ (Mistral + RAG)"
     override val shortTitle = "ИИ Помощник"
-    override val description = "Облачный ИИ-консультант по алармам, циклам, макросам и режимам резания"
+    override val description = "Облачный ассистент с поиском по базе знаний ЧПУ (RAG)"
     override val route = "ai_assistant"
     override val defaultEnabled = false
 }
@@ -39,7 +37,8 @@ data class UiChatMessage(
     val id: Long = System.currentTimeMillis() + (0..1000).random(),
     val isUser: Boolean,
     val text: String,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val ragSources: List<String> = emptyList()
 )
 
 @Composable
@@ -61,7 +60,7 @@ fun AiAssistantScreen(
         mutableStateListOf(
             UiChatMessage(
                 isUser = false,
-                text = "Приветствую! Я ИИ-ассистент по металлообработке и стойкам ЧПУ. Чем могу помочь? Вы можете спросить про расшифровку ошибок (Alarm), синтаксис циклов Fanuc/Siemens/Heidenhain или пример макроса."
+                text = "ИИ-ассистент готов к работе. Задайте любой вопрос по стойкам ЧПУ, кодам ошибок или технологии резания."
             )
         )
     }
@@ -97,9 +96,9 @@ fun AiAssistantScreen(
                     )
                     Text(
                         text = if (!isAiEnabled) {
-                            "Модуль ИИ-помощника выключен в настройках приложения. Включите его и укажите ключ Mistral API."
+                            "Модуль ИИ-помощника отключен. Включите его в настройках приложения и укажите ключ Mistral API."
                         } else {
-                            "Для работы ассистента требуется ввести ваш ключ Mistral API в настройках приложения."
+                            "Для работы требуется указать ключ Mistral API в настройках приложения."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
@@ -123,7 +122,7 @@ fun AiAssistantScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Верхняя плашка с моделью и очисткой
+        // Верхняя информационная строка
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -140,7 +139,7 @@ fun AiAssistantScreen(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Модель: $currentModel",
+                    text = "$currentModel + RAG",
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
@@ -154,7 +153,7 @@ fun AiAssistantScreen(
                     messages.add(
                         UiChatMessage(
                             isUser = false,
-                            text = "Диалог очищен. Задайте вопрос по наладке, кодам или режимам резания."
+                            text = "Диалог очищен."
                         )
                     )
                 }
@@ -167,57 +166,7 @@ fun AiAssistantScreen(
             }
         }
 
-        // Предупреждение безопасности
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = Color(0xFF261E05),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF664D00)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = Color(0xFFFFD166),
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "Первый прогон любых сгенерированных кадров строго по воздуху (Dry Run)!",
-                    fontSize = 11.sp,
-                    color = Color(0xFFFFD166),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        // Быстрые подсказки
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val suggestions = listOf(
-                "Ошибка 414 Fanuc: причины?",
-                "Как устроен G76 на Fanuc?",
-                "Сравни G71 и CYCLE95",
-                "Пример Fanuc Macro B для кармана"
-            )
-            suggestions.forEach { suggestion ->
-                SuggestionChip(
-                    onClick = {
-                        inputPrompt = suggestion
-                    },
-                    label = { Text(suggestion, fontSize = 11.sp) }
-                )
-            }
-        }
-
-        // Список сообщений
+        // Список сообщений чата
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -243,17 +192,42 @@ fun AiAssistantScreen(
                             .background(bg, RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
-                        Text(
-                            text = msg.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = when {
-                                msg.isError -> Color(0xFFFF8B8B)
-                                msg.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = msg.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = when {
+                                    msg.isError -> Color(0xFFFF8B8B)
+                                    msg.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+
+                            // Отображение подтянутых фрагментов RAG (если есть)
+                            if (msg.ragSources.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = "RAG",
+                                        tint = Color(0xFF00B4D8),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "RAG: " + msg.ragSources.joinToString(", "),
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF00B4D8),
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -267,7 +241,7 @@ fun AiAssistantScreen(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Text(
-                            text = "Ассистент думает...",
+                            text = "Поиск в базе знаний и ответ...",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -302,7 +276,6 @@ fun AiAssistantScreen(
                     scope.launch {
                         listState.animateScrollToItem(messages.size - 1)
 
-                        // Собираем историю диалога для контекста
                         val history = messages
                             .filter { !it.isError }
                             .map { ChatMessage(if (it.isUser) "user" else "assistant", it.text) }
@@ -315,10 +288,22 @@ fun AiAssistantScreen(
                         )
 
                         isLoading = false
-                        result.onSuccess { reply ->
-                            messages.add(UiChatMessage(isUser = false, text = reply))
+                        result.onSuccess { response ->
+                            messages.add(
+                                UiChatMessage(
+                                    isUser = false,
+                                    text = response.text,
+                                    ragSources = response.ragSources
+                                )
+                            )
                         }.onFailure { err ->
-                            messages.add(UiChatMessage(isUser = false, text = "⚠️ Ошибка: ${err.message}", isError = true))
+                            messages.add(
+                                UiChatMessage(
+                                    isUser = false,
+                                    text = "⚠️ Ошибка: ${err.message}",
+                                    isError = true
+                                )
+                            )
                         }
 
                         listState.animateScrollToItem(messages.size - 1)

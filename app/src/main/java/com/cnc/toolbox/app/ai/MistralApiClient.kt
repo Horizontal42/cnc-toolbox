@@ -1,11 +1,10 @@
 package com.cnc.toolbox.app.ai
 
+import com.cnc.toolbox.app.ai.rag.CncRagRetriever
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -15,21 +14,19 @@ data class ChatMessage(
     val content: String
 )
 
+data class AiResponse(
+    val text: String,
+    val ragSources: List<String> = emptyList()
+)
+
 object MistralApiClient {
     private const val API_URL = "https://api.mistral.ai/v1/chat/completions"
 
-    private const val SYSTEM_PROMPT = """
-Ты — профессиональный ИИ-ассистент оператора и наладчика станков с ЧПУ (Fanuc, Siemens Sinumerik, Haas, Heidenhain).
-Твоя главная задача: оперативная помощь наладчику на стойке, расшифровка ошибок станка (Alarm codes), пояснение синтаксиса кадров и циклов, безопасные рекомендации по резанию.
-
-ПРАВИЛА БЕЗОПАСНОСТИ И ТОЧНОСТИ:
-1. Безопасность станка и оператора всегда на первом месте. При любых примерах программ напоминай о первом прогоне на холостом ходу (Single Block / Dry Run / Z-offset).
-2. Для токарных циклов Fanuc G76 используй ТОЛЬКО стандартный 2-строчный формат Fanuc 0i:
-   Строка 1: G76 P(m)(r)(a) Q(мин_съем_мкм) R(припуск_мм)
-   Строка 2: G76 X(внутр_диаметр) Z(длина) P(высота_профиля_мкм) Q(первый_съем_мкм) F(шаг_мм)
-3. Для Siemens Sinumerik указывай правильные циклы (CYCLE95, CYCLE97, CYCLE83, CYCLE84, TRANS, AROT).
-4. Для Heidenhain отвечай в диалоговом формате Klartext (L, CC, C, CYCL DEF).
-5. Отвечай структурированно, кратко и по существу, используй списки и выделение кода.
+    // Лаконичный системный промпт роли (без захардкоженных знаний)
+    private const val BASE_SYSTEM_PROMPT = """
+Ты — технический ИИ-ассистент оператора и наладчика станков с ЧПУ (Fanuc, Siemens Sinumerik, Haas, Heidenhain).
+Отвечай технически строго, лаконично, структурированно и по существу.
+Если к вопросу прикреплен контекст из базы знаний ЧПУ (RAG), строго опирайся на приведенные в нем проверенные формулы, циклы и алгоритмы диагностики.
 """
 
     suspend fun testConnection(apiKey: String, model: String = "ministral-14b-latest"): Result<String> = withContext(Dispatchers.IO) {
@@ -83,17 +80,23 @@ object MistralApiClient {
         }
     }
 
+    /**
+     * Отправка запроса с динамическим RAG-поиском по базе знаний
+     */
     suspend fun sendMessage(
         apiKey: String,
         model: String,
         history: List<ChatMessage>,
         userMessage: String
-    ): Result<String> = withContext(Dispatchers.IO) {
+    ): Result<AiResponse> = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("API-ключ не задан в Настройках"))
         }
 
         try {
+            // 1. RAG RETRIEVAL: динамический поиск релевантных документов в базе знаний
+            val (ragContext, sources) = CncRagRetriever.buildRagContext(userMessage, topK = 3)
+
             val url = URL(API_URL)
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -104,14 +107,19 @@ object MistralApiClient {
                 setRequestProperty("Content-Type", "application/json")
             }
 
+            // 2. RAG AUGMENTATION: дополнение системного контекста найденными документами
+            val fullSystemPrompt = if (ragContext != null) {
+                "$BASE_SYSTEM_PROMPT\n\n$ragContext"
+            } else {
+                BASE_SYSTEM_PROMPT
+            }
+
             val messagesArray = JSONArray().apply {
-                // Системный промпт
                 put(JSONObject().apply {
                     put("role", "system")
-                    put("content", SYSTEM_PROMPT)
+                    put("content", fullSystemPrompt)
                 })
 
-                // Предыдущая история диалога (до 6 последних сообщений для экономии токенов и лимитов)
                 val trimmedHistory = history.takeLast(6)
                 for (msg in trimmedHistory) {
                     put(JSONObject().apply {
@@ -120,7 +128,6 @@ object MistralApiClient {
                     })
                 }
 
-                // Текущее сообщение
                 put(JSONObject().apply {
                     put("role", "user")
                     put("content", userMessage)
@@ -130,8 +137,8 @@ object MistralApiClient {
             val payload = JSONObject().apply {
                 put("model", model)
                 put("messages", messagesArray)
-                put("max_tokens", 800)
-                put("temperature", 0.2) // Низкая температура для уменьшения фантазий
+                put("max_tokens", 850)
+                put("temperature", 0.15) // Минимальная температура для строгого следования контексту RAG
             }
 
             OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(payload.toString()) }
@@ -143,7 +150,7 @@ object MistralApiClient {
                 val choices = json.getJSONArray("choices")
                 if (choices.length() > 0) {
                     val content = choices.getJSONObject(0).getJSONObject("message").getString("content")
-                    Result.success(content)
+                    Result.success(AiResponse(text = content, ragSources = sources))
                 } else {
                     Result.failure(Exception("Пустой ответ от сервера Mistral"))
                 }
@@ -157,7 +164,7 @@ object MistralApiClient {
                 }
                 when (responseCode) {
                     401 -> Result.failure(Exception("Неверный API-ключ. Проверьте настройки."))
-                    429 -> Result.failure(Exception("Лимит запросов исчерпан (Rate Limit 429). Повторите через 5-10 секунд."))
+                    429 -> Result.failure(Exception("Лимит запросов исчерпан (Rate Limit 429). Повторите через несколько секунд."))
                     else -> Result.failure(Exception("Ошибка API ($responseCode): $parsedMsg"))
                 }
             }
