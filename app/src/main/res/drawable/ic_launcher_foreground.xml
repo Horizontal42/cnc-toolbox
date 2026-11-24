@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.0"
+        android:scaleY="1.0">
+        <!-- Caliper Main Beam (Горизонтальная штанга штангенциркуля) -->
+        <path
+            android:fillColor="#00B4D8"
+            android:pathData="M24,48 L84,48 L84,56 L24,56 Z" />
+        
+        <!-- Left Fixed Jaw (Неподвижная губка) -->
+        <path
+            android:fillColor="#00B4D8"
+            android:pathData="M24,30 L32,30 L32,78 L26,78 L24,72 Z" />
+        
+        <!-- Upper Internal Measuring Jaw (Верхняя губка для внутренних отверстий) -->
+        <path
+            android:fillColor="#0077B6"
+            android:pathData="M24,30 L32,30 L26,20 L24,20 Z" />
+
+        <!-- Right Movable Vernier Slider (Подвижная рамка с нониусом) -->
+        <path
+            android:fillColor="#1A202C"
+            android:strokeColor="#00F5D4"
+            android:strokeWidth="1.5"
+            android:pathData="M52,44 L70,44 L70,60 L52,60 Z" />
+
+        <!-- Right Movable Jaw (Подвижная губка) -->
+        <path
+            android:fillColor="#00F5D4"
+            android:pathData="M62,44 L68,44 L68,78 L62,72 Z" />
+
+        <!-- Measurement Tolerance Block (Деталь между губками с допуском) -->
+        <path
+            android:fillColor="#FF9E00"
+            android:pathData="M34,60 L60,60 L60,74 L34,74 Z" />
+
+        <!-- Tolerance Symbol: ± in the center -->
+        <!-- Plus -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M45,64 L49,64 L49,62 L51,62 L51,64 L55,64 L55,66 L51,66 L51,68 L49,68 L49,66 L45,66 Z" />
+        <!-- Minus -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M45,70 L55,70 L55,72 L45,72 Z" />
+
+        <!-- Vernier Scale Ticks (Деления нониуса) -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1"
+            android:pathData="M38,48 L38,51 M42,48 L42,51 M46,48 L46,51 M50,48 L50,51 M54,48 L54,51 M58,48 L58,51 M62,48 L62,51 M66,48 L66,51 M70,48 L70,51 M74,48 L74,51 M78,48 L78,51" />
+    </group>
+</vector>

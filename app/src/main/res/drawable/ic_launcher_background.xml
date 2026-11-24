@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep AMOLED Dark Industrial Base -->
+    <path
+        android:fillColor="#0D1117"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle Grid / Caliper Scale lines -->
+    <path
+        android:strokeColor="#21262D"
+        android:strokeWidth="1"
+        android:pathData="M24,20 L24,88 M44,20 L44,88 M64,20 L64,88 M84,20 L84,88" />
+    <path
+        android:strokeColor="#21262D"
+        android:strokeWidth="1"
+        android:pathData="M20,24 L88,24 M20,44 L88,44 M20,64 L88,64 M20,84 L88,84" />
+</vector>
