@@ -1,28 +1,37 @@
 package com.cnc.toolbox.app.ai
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import com.cnc.toolbox.app.ui.CncMarkdownText
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cnc.toolbox.app.AppSettingsState
+import com.cnc.toolbox.app.ui.CncMarkdownText
 import com.cnc.toolbox.core.model.CncFeature
 import kotlinx.coroutines.launch
 
@@ -40,14 +49,17 @@ data class UiChatMessage(
     val isUser: Boolean,
     val text: String,
     val isError: Boolean = false,
+    val citations: List<CitationItem> = emptyList(),
     val ragSources: List<String> = emptyList()
 )
 
 @Composable
 fun AiAssistantScreen(
     onNavigateToSettings: () -> Unit,
+    onNavigateToDocSection: (docId: String, sectionId: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val apiKey by AppSettingsState.mistralApiKey.collectAsState()
     val isAiEnabled by AppSettingsState.isAiAssistantEnabled.collectAsState()
     val currentModel by AppSettingsState.selectedAiModel.collectAsState()
@@ -210,8 +222,67 @@ fun AiAssistantScreen(
                                 isUser = msg.isUser
                             )
 
-                            // Отображение подтянутых фрагментов RAG или источников из интернета
-                            if (msg.ragSources.isNotEmpty()) {
+                            // Отображение кликабельных интерактивных источников (RAG или Web)
+                            if (msg.citations.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    msg.citations.forEach { cit ->
+                                        val isWeb = cit.url != null || cit.docId == "web_search"
+                                        val chipBorder = if (isWeb) Color(0xFF2D6A4F) else Color(0xFF0077B6)
+                                        val chipBg = if (isWeb) Color(0x2252B788) else Color(0x2200B4D8)
+                                        val chipText = if (isWeb) Color(0xFF74C69D) else Color(0xFF90E0EF)
+
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = chipBg,
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, chipBorder.copy(alpha = 0.6f)),
+                                            modifier = Modifier.clickable {
+                                                if (cit.url != null) {
+                                                    try {
+                                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(cit.url))
+                                                        context.startActivity(intent)
+                                                    } catch (_: Exception) {
+                                                        Toast.makeText(context, "Не удалось открыть веб-ссылку", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                } else if (cit.docId.isNotBlank() && cit.docId != "web_search") {
+                                                    onNavigateToDocSection(cit.docId, cit.sectionId)
+                                                }
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isWeb) Icons.Default.Public else Icons.Default.AutoAwesome,
+                                                    contentDescription = null,
+                                                    tint = chipText,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = cit.title,
+                                                    fontSize = 11.sp,
+                                                    color = chipText,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                                Icon(
+                                                    imageVector = if (isWeb) Icons.Default.OpenInNew else Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                                    contentDescription = null,
+                                                    tint = chipText.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(10.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (msg.ragSources.isNotEmpty()) {
                                 val isWeb = msg.ragSources.any { it.contains("http") || it.contains("Интернет") || it.contains("Web") }
                                 val badgeColor = if (isWeb) Color(0xFF52B788) else Color(0xFF00B4D8)
 
@@ -300,6 +371,7 @@ fun AiAssistantScreen(
                                     UiChatMessage(
                                         isUser = false,
                                         text = response.text,
+                                        citations = response.citations,
                                         ragSources = response.ragSources
                                     )
                                 )

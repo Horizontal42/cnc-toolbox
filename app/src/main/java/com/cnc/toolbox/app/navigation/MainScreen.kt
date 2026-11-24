@@ -30,6 +30,10 @@ fun MainScreen() {
     var selectedRoute by remember { mutableStateOf("tolerances") }
     var inSettings by remember { mutableStateOf(false) }
 
+    // Навигация из чата в ридер документации по клику на источник
+    var targetDocId by remember { mutableStateOf<String?>(null) }
+    var targetSectionId by remember { mutableStateOf<String?>(null) }
+
     // Обработка кнопки "Назад":
     // 1. Если открыты настройки - вернуться на предыдущий экран
     BackHandler(enabled = inSettings) {
@@ -115,8 +119,23 @@ fun MainScreen() {
                 "threads" -> ThreadsScreen()
                 "geometry" -> GeometryScreen()
                 "gcode" -> GCodeScreen()
-                "docs" -> DocsReaderScreen(onNavigateToSettings = { inSettings = true })
-                "ai_assistant" -> AiAssistantScreen(onNavigateToSettings = { inSettings = true })
+                "docs" -> DocsReaderScreen(
+                    onNavigateToSettings = { inSettings = true },
+                    initialBookId = targetDocId,
+                    initialSectionId = targetSectionId,
+                    onClearInitialNavigation = {
+                        targetDocId = null
+                        targetSectionId = null
+                    }
+                )
+                "ai_assistant" -> AiAssistantScreen(
+                    onNavigateToSettings = { inSettings = true },
+                    onNavigateToDocSection = { docId, secId ->
+                        targetDocId = docId
+                        targetSectionId = secId
+                        selectedRoute = "docs"
+                    }
+                )
                 else -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("Выберите раздел")

@@ -37,6 +37,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun DocsReaderScreen(
     onNavigateToSettings: () -> Unit = {},
+    initialBookId: String? = null,
+    initialSectionId: String? = null,
+    onClearInitialNavigation: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -60,6 +63,29 @@ fun DocsReaderScreen(
 
     var selectedCategoryFilter by remember { mutableStateOf("all") }
     var searchQuery by remember { mutableStateOf("") }
+
+    // Обработка перехода по переданному docId / sectionId
+    LaunchedEffect(initialBookId, initialSectionId) {
+        if (!initialBookId.isNullOrBlank()) {
+            selectedBookId = initialBookId
+            isLoadingBook = true
+            val bookRes = DocsRepository.fetchDocWithToc(backendUrl, initialBookId)
+            isLoadingBook = false
+            bookRes.onSuccess { book: DocBookItem ->
+                selectedBookDetail = book
+                if (!initialSectionId.isNullOrBlank()) {
+                    selectedSectionId = initialSectionId
+                    isLoadingSection = true
+                    val secRes = DocsRepository.fetchSectionContent(backendUrl, initialBookId, initialSectionId)
+                    isLoadingSection = false
+                    secRes.onSuccess { sec: DocSectionDetail ->
+                        selectedSectionDetail = sec
+                    }
+                }
+            }
+            onClearInitialNavigation()
+        }
+    }
 
     // Загрузка каталога книг
     fun loadCatalog() {

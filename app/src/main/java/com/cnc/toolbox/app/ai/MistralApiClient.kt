@@ -14,10 +14,20 @@ data class ChatMessage(
     val content: String
 )
 
+data class CitationItem(
+    val title: String,
+    val docId: String = "",
+    val sectionId: String = "",
+    val sectionTitle: String = "",
+    val breadcrumbs: String = "",
+    val url: String? = null
+)
+
 data class AiResponse(
     val text: String,
     val provider: String = "gemini",
     val model: String = "gemini-3.8-flash",
+    val citations: List<CitationItem> = emptyList(),
     val ragSources: List<String> = emptyList()
 )
 
@@ -125,15 +135,36 @@ object CncRagApiClient {
 
                 val citationsArray = json.optJSONArray("citations") ?: JSONArray()
                 val citationsList = mutableListOf<String>()
+                val detailedCitations = mutableListOf<CitationItem>()
                 for (i in 0 until citationsArray.length()) {
                     val c = citationsArray.getJSONObject(i)
                     val title = c.optString("doc_title", "")
+                    val docId = c.optString("doc_id", "")
+                    val secId = c.optString("section_id", "")
+                    val secTitle = c.optString("section_title", "")
                     val bc = c.optString("breadcrumbs", "")
-                    val cleanBc = if (bc.isNotBlank()) bc.split(">").last().trim() else ""
-                    if (cleanBc.isNotBlank()) {
-                        citationsList.add("$title › $cleanBc")
-                    } else if (title.isNotBlank()) {
-                        citationsList.add(title)
+                    val isWeb = docId == "web_search" || bc.startsWith("http://") || bc.startsWith("https://")
+                    val url = if (isWeb && (bc.startsWith("http://") || bc.startsWith("https://"))) bc else null
+
+                    val displayTitle = if (url != null) {
+                        if (title.isNotBlank()) title else url
+                    } else {
+                        val cleanBc = if (bc.isNotBlank()) bc.split(">").last().trim() else ""
+                        if (cleanBc.isNotBlank() && cleanBc != title) "$title › $cleanBc" else title
+                    }
+
+                    if (displayTitle.isNotBlank()) {
+                        citationsList.add(displayTitle)
+                        detailedCitations.add(
+                            CitationItem(
+                                title = displayTitle,
+                                docId = docId,
+                                sectionId = secId,
+                                sectionTitle = secTitle,
+                                breadcrumbs = bc,
+                                url = url
+                            )
+                        )
                     }
                 }
 
@@ -142,6 +173,7 @@ object CncRagApiClient {
                         text = answer,
                         provider = provider,
                         model = responseModel,
+                        citations = detailedCitations,
                         ragSources = citationsList.distinct()
                     )
                 )

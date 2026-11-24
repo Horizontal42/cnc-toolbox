@@ -30,7 +30,7 @@ object ThreadsFeature : CncFeature {
 @Composable
 fun ThreadsScreen(modifier: Modifier = Modifier) {
     var searchQuery by remember { mutableStateOf("") }
-    var selectedThread by remember { mutableStateOf<ThreadInfo?>(ThreadDatabase.THREADS.firstOrNull { it.name == "M10 x 1.5" }) }
+    var selectedThread by remember { mutableStateOf<ThreadInfo?>(null) }
 
     val filtered = remember(searchQuery) {
         if (searchQuery.isBlank()) ThreadDatabase.THREADS
@@ -55,7 +55,8 @@ fun ThreadsScreen(modifier: Modifier = Modifier) {
             shape = RoundedCornerShape(12.dp)
         )
 
-        selectedThread?.let { thread ->
+        if (selectedThread != null) {
+            val thread = selectedThread!!
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -95,6 +96,21 @@ fun ThreadsScreen(modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
+            }
+        } else {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Выберите резьбу для просмотра", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("Нажмите на нужную резьбу из списка ниже для получения диаметров сверления", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

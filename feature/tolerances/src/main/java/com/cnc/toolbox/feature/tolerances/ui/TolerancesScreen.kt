@@ -31,7 +31,7 @@ object TolerancesFeature : CncFeature {
 @Composable
 fun TolerancesScreen(modifier: Modifier = Modifier) {
     var mode by remember { mutableIntStateOf(0) } // 0: Одиночный, 1: Посадка
-    var nominalInput by remember { mutableStateOf("50") }
+    var nominalInput by remember { mutableStateOf("") }
 
     // Для одиночного допуска
     var singleLetter by remember { mutableStateOf("H") }
@@ -43,7 +43,7 @@ fun TolerancesScreen(modifier: Modifier = Modifier) {
     var shaftLetter by remember { mutableStateOf("g") }
     var shaftQualite by remember { mutableIntStateOf(6) }
 
-    val nominal = nominalInput.toDoubleOrNull() ?: 50.0
+    val nominal = nominalInput.toDoubleOrNull()
 
     // Полный список стандартных букв отклонений по ISO 286 / ГОСТ 25346
     val holeLetters = listOf("A", "B", "C", "CD", "D", "E", "EF", "F", "FG", "G", "H", "JS", "J", "K", "M", "N", "P", "R", "S", "T", "U", "V", "X", "Z")
@@ -82,7 +82,7 @@ fun TolerancesScreen(modifier: Modifier = Modifier) {
             label = "Номинальный размер D",
             unit = "мм",
             onStep = { step ->
-                val current = nominalInput.toDoubleOrNull() ?: 50.0
+                val current = nominalInput.toDoubleOrNull() ?: 0.0
                 val next = (current + step).coerceAtLeast(1.0)
                 nominalInput = if (next % 1.0 == 0.0) next.toInt().toString() else next.toString()
             }
@@ -125,11 +125,13 @@ fun TolerancesScreen(modifier: Modifier = Modifier) {
             }
 
             val result = remember(nominal, singleLetter, singleQualite) {
-                try {
-                    IsoTolerancesEngine.calculateTolerance(nominal, singleLetter, singleQualite)
-                } catch (e: Exception) {
-                    null
-                }
+                if (nominal != null && nominal > 0.0) {
+                    try {
+                        IsoTolerancesEngine.calculateTolerance(nominal, singleLetter, singleQualite)
+                    } catch (e: Exception) {
+                        null
+                    }
+                } else null
             }
 
             if (result != null) {
@@ -180,6 +182,21 @@ fun TolerancesScreen(modifier: Modifier = Modifier) {
                     subtitle = "Допуск IT = ${result.toleranceUm.toInt()} мкм",
                     accentColor = Color(0xFF00F5D4)
                 )
+            } else {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Введите номинальный размер D", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Укажите размер выше для расчета предельных отклонений и корректора ЧПУ", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         } else {
             // Режим Посадки
@@ -317,11 +334,13 @@ fun TolerancesScreen(modifier: Modifier = Modifier) {
             }
 
             val fitResult = remember(nominal, holeLetter, holeQualite, shaftLetter, shaftQualite) {
-                try {
-                    IsoTolerancesEngine.calculateFit(nominal, holeLetter, holeQualite, shaftLetter, shaftQualite)
-                } catch (e: Exception) {
-                    null
-                }
+                if (nominal != null && nominal > 0.0) {
+                    try {
+                        IsoTolerancesEngine.calculateFit(nominal, holeLetter, holeQualite, shaftLetter, shaftQualite)
+                    } catch (e: Exception) {
+                        null
+                    }
+                } else null
             }
 
             if (fitResult != null) {
@@ -388,6 +407,21 @@ fun TolerancesScreen(modifier: Modifier = Modifier) {
                             value = "${maxI.toInt()} мкм",
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            } else {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Введите номинальный размер D", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Укажите размер выше для расчета предельных зазоров, натягов и построения графика посадки", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

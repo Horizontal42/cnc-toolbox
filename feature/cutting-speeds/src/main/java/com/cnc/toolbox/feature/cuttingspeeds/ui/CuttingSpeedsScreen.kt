@@ -2,13 +2,16 @@ package com.cnc.toolbox.feature.cuttingspeeds.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cnc.toolbox.core.model.CncFeature
 import com.cnc.toolbox.core.ui.components.CncNumberInput
 import com.cnc.toolbox.core.ui.components.CncResultCard
@@ -30,17 +33,17 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
     var mode by remember { mutableIntStateOf(0) } // 0: Фрезерование, 1: Точение
 
     // Общие поля
-    var diameterInput by remember { mutableStateOf("12") }
-    var vcInput by remember { mutableStateOf("150") }
+    var diameterInput by remember { mutableStateOf("") }
+    var vcInput by remember { mutableStateOf("") }
 
     // Фрезерование
-    var flutesInput by remember { mutableStateOf("4") }
-    var fzInput by remember { mutableStateOf("0.05") }
-    var apInput by remember { mutableStateOf("3") }
-    var aeInput by remember { mutableStateOf("6") }
+    var flutesInput by remember { mutableStateOf("") }
+    var fzInput by remember { mutableStateOf("") }
+    var apInput by remember { mutableStateOf("") }
+    var aeInput by remember { mutableStateOf("") }
 
     // Точение
-    var fnInput by remember { mutableStateOf("0.15") }
+    var fnInput by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -72,7 +75,7 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
             label = if (mode == 0) "Диаметр фрезы D" else "Диаметр обработки D",
             unit = "мм",
             onStep = { step ->
-                val curr = diameterInput.toDoubleOrNull() ?: 10.0
+                val curr = diameterInput.toDoubleOrNull() ?: 0.0
                 diameterInput = (curr + step).coerceAtLeast(1.0).toInt().toString()
             }
         )
@@ -83,7 +86,7 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
             label = "Скорость резания Vc",
             unit = "м/мин",
             onStep = { step ->
-                val curr = vcInput.toDoubleOrNull() ?: 100.0
+                val curr = vcInput.toDoubleOrNull() ?: 0.0
                 vcInput = (curr + step * 10.0).coerceAtLeast(10.0).toInt().toString()
             }
         )
@@ -98,7 +101,7 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
                     unit = "шт",
                     modifier = Modifier.weight(1f),
                     onStep = { step ->
-                        val curr = flutesInput.toIntOrNull() ?: 4
+                        val curr = flutesInput.toIntOrNull() ?: 0
                         flutesInput = (curr + step.toInt()).coerceIn(1, 24).toString()
                     }
                 )
@@ -111,21 +114,23 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
                 )
             }
 
-            val d = diameterInput.toDoubleOrNull() ?: 12.0
-            val vc = vcInput.toDoubleOrNull() ?: 150.0
-            val z = flutesInput.toIntOrNull() ?: 4
-            val fz = fzInput.toDoubleOrNull() ?: 0.05
+            val d = diameterInput.toDoubleOrNull()
+            val vc = vcInput.toDoubleOrNull()
+            val z = flutesInput.toIntOrNull()
+            val fz = fzInput.toDoubleOrNull()
             val ap = apInput.toDoubleOrNull() ?: 0.0
             val ae = aeInput.toDoubleOrNull() ?: 0.0
 
             val result = remember(d, vc, z, fz, ap, ae) {
-                try {
-                    CuttingSpeedEngine.calculateMilling(
-                        MillingParams(d, vc, z, fz, ap, ae)
-                    )
-                } catch (e: Exception) {
-                    null
-                }
+                if (d != null && d > 0 && vc != null && vc > 0 && z != null && z > 0 && fz != null && fz > 0) {
+                    try {
+                        CuttingSpeedEngine.calculateMilling(
+                            MillingParams(d, vc, z, fz, ap, ae)
+                        )
+                    } catch (e: Exception) {
+                        null
+                    }
+                } else null
             }
 
             if (result != null) {
@@ -146,6 +151,21 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
                         accentColor = Color(0xFFFFB703),
                         modifier = Modifier.weight(1f)
                     )
+                }
+            } else {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Введите параметры фрезерования", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Укажите диаметр D, скорость Vc, число зубьев Z и подачу fz для расчета оборотов n и подачи F", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         } else {
@@ -157,16 +177,18 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
                 unit = "мм/об"
             )
 
-            val d = diameterInput.toDoubleOrNull() ?: 50.0
-            val vc = vcInput.toDoubleOrNull() ?: 180.0
-            val fn = fnInput.toDoubleOrNull() ?: 0.15
+            val d = diameterInput.toDoubleOrNull()
+            val vc = vcInput.toDoubleOrNull()
+            val fn = fnInput.toDoubleOrNull()
 
             val result = remember(d, vc, fn) {
-                try {
-                    CuttingSpeedEngine.calculateTurning(TurningParams(d, vc, fn))
-                } catch (e: Exception) {
-                    null
-                }
+                if (d != null && d > 0 && vc != null && vc > 0 && fn != null && fn > 0) {
+                    try {
+                        CuttingSpeedEngine.calculateTurning(TurningParams(d, vc, fn))
+                    } catch (e: Exception) {
+                        null
+                    }
+                } else null
             }
 
             if (result != null) {
@@ -187,6 +209,21 @@ fun CuttingSpeedsScreen(modifier: Modifier = Modifier) {
                         accentColor = Color(0xFFFFB703),
                         modifier = Modifier.weight(1f)
                     )
+                }
+            } else {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Введите параметры точения", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Укажите диаметр заготовки D, скорость Vc и подачу fn для расчета оборотов n и минутной подачи F", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
