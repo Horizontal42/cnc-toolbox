@@ -148,6 +148,9 @@ object CncRagApiClient {
 
                     val displayTitle = if (url != null) {
                         if (title.isNotBlank()) title else url
+                    } else if (secTitle.isNotBlank()) {
+                        val shortDoc = if (title.contains(":")) title.split(":").first().trim() else title
+                        "$secTitle ($shortDoc)"
                     } else {
                         val cleanBc = if (bc.isNotBlank()) bc.split(">").last().trim() else ""
                         if (cleanBc.isNotBlank() && cleanBc != title) "$title › $cleanBc" else title

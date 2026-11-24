@@ -69,19 +69,23 @@ fun DocsReaderScreen(
         if (!initialBookId.isNullOrBlank()) {
             selectedBookId = initialBookId
             isLoadingBook = true
-            val bookRes = DocsRepository.fetchDocWithToc(backendUrl, initialBookId)
-            isLoadingBook = false
-            bookRes.onSuccess { book: DocBookItem ->
-                selectedBookDetail = book
-                if (!initialSectionId.isNullOrBlank()) {
-                    selectedSectionId = initialSectionId
-                    isLoadingSection = true
+
+            if (!initialSectionId.isNullOrBlank()) {
+                selectedSectionId = initialSectionId
+                isLoadingSection = true
+                scope.launch {
                     val secRes = DocsRepository.fetchSectionContent(backendUrl, initialBookId, initialSectionId)
                     isLoadingSection = false
                     secRes.onSuccess { sec: DocSectionDetail ->
                         selectedSectionDetail = sec
                     }
                 }
+            }
+
+            val bookRes = DocsRepository.fetchDocWithToc(backendUrl, initialBookId)
+            isLoadingBook = false
+            bookRes.onSuccess { book: DocBookItem ->
+                selectedBookDetail = book
             }
             onClearInitialNavigation()
         }

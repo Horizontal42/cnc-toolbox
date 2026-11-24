@@ -18,8 +18,8 @@ object DocsRepository {
             val url = URL("$trimmedUrl/api/v1/docs")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 7000
+                connectTimeout = 12000
+                readTimeout = 18000
                 setRequestProperty("Accept", "application/json")
             }
 
@@ -58,8 +58,8 @@ object DocsRepository {
             val url = URL("$trimmedUrl/api/v1/docs/$docId/toc")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 7000
+                connectTimeout = 12000
+                readTimeout = 18000
                 setRequestProperty("Accept", "application/json")
             }
 
@@ -121,8 +121,8 @@ object DocsRepository {
             val url = URL("$trimmedUrl/api/v1/docs/$docId/section/$sectionId")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 7000
+                connectTimeout = 12000
+                readTimeout = 18000
                 setRequestProperty("Accept", "application/json")
             }
 
@@ -298,10 +298,19 @@ object DocsRepository {
                 "sec_tool_chatter" -> chunk.id == "troubleshooting_chatter"
                 "sec_mat_stainless" -> chunk.id == "materials_stainless_12x18h10t"
                 "sec_mat_hardness" -> chunk.id == "hardness_conversion_table"
+                "sec_reni_macros" -> chunk.id == "reni_macros_inspection"
+                "sec_reni_calib" -> chunk.id == "reni_tool_probing"
                 "sec_std_tolerances" -> chunk.id == "fits_iso_286_explanation"
-                "sec_std_threads" -> chunk.id == "thread_tapping_drill_formula"
+                "sec_std_threads" -> chunk.id == "threads_tapping_formulas"
                 else -> chunk.id.contains(sectionId.replace("sec_", ""))
             }
+        } ?: CncKnowledgeCorpus.CHUNKS.find { chunk ->
+            if (docId.contains("fanuc")) chunk.controller == "Fanuc"
+            else if (docId.contains("haas")) chunk.controller == "Haas"
+            else if (docId.contains("sinumerik") || docId.contains("siemens")) chunk.controller == "Sinumerik"
+            else if (docId.contains("heidenhain")) chunk.controller == "Heidenhain"
+            else if (docId.contains("renishaw")) chunk.id == "reni_tool_probing"
+            else false
         }
 
         if (matchingChunk != null) {
@@ -316,10 +325,15 @@ object DocsRepository {
 
         return DocSectionDetail(
             id = sectionId,
-            title = "Раздел документации",
+            title = "Справочный раздел ЧПУ",
             level = 1,
-            breadcrumbs = listOf("Справочник", "Раздел"),
-            content = "Материалы раздела доступны для чтения. При подключении к RAG-серверу https://cnc.3dvex.ru доступен расширенный объем технической документации с полными спецификациями и чертежами."
+            breadcrumbs = listOf("База знаний", "Документация"),
+            content = """
+### Справочный раздел документации
+
+Раздел временно недоступен в автономном режиме.
+Для чтения полного руководства оператора со схемами и G-кодами подключитесь к RAG-серверу (https://cnc.3dvex.ru).
+""".trimIndent()
         )
     }
 }
