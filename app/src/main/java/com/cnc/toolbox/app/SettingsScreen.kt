@@ -50,7 +50,7 @@ object AppSettingsState {
     private val _mistralApiKey = MutableStateFlow("")
     val mistralApiKey = _mistralApiKey.asStateFlow()
 
-    private val _selectedAiModel = MutableStateFlow("gemini-3.8-flash")
+    private val _selectedAiModel = MutableStateFlow("codestral-latest")
     val selectedAiModel = _selectedAiModel.asStateFlow()
 
     // Адрес RAG-сервера и каталога мануалов
@@ -63,7 +63,8 @@ object AppSettingsState {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _mistralApiKey.value = prefs.getString("mistral_api_key", "") ?: ""
         _isAiAssistantEnabled.value = prefs.getBoolean("is_ai_enabled", false)
-        _selectedAiModel.value = prefs.getString("selected_ai_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+        FeatureRegistry.setFeatureEnabled("ai_assistant", _isAiAssistantEnabled.value)
+        _selectedAiModel.value = prefs.getString("selected_ai_model", "codestral-latest") ?: "codestral-latest"
         _backendUrl.value = prefs.getString("backend_url", "https://cnc.3dvex.ru") ?: "https://cnc.3dvex.ru"
         _useDynamicColors.value = prefs.getBoolean("dynamic_colors", true)
 
@@ -132,8 +133,8 @@ fun SettingsScreen(
     var isTestingConnection by remember { mutableStateOf(false) }
 
     val availableModels = listOf(
-        "gemini-3.8-flash" to "⭐ Gemini 3.8 Flash (AGY Сервер — Рекомендуется: умная и быстрая)",
-        "codestral-latest" to "⚡ Codestral 22B (Mistral Сервер — Код, циклы и макросы Fanuc/Sinumerik)",
+        "codestral-latest" to "⚡ Codestral 22B (Mistral Сервер — Рекомендуется: код, циклы и макросы)",
+        "gemini-3.8-flash" to "⭐ Gemini 3.8 Flash (AGY Сервер — Быстрая и умная модель)",
         "ministral-14b-latest" to "🚀 Ministral 14B (Mistral Сервер — Быстрые консультации и алармы)",
         "mistral-large-latest" to "🧠 Mistral Large (Mistral Сервер — Глубокий инженерный анализ)"
     )
