@@ -3,6 +3,7 @@ package com.cnc.toolbox.app
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.cnc.toolbox.app.ai.AiAssistantFeature
 import com.cnc.toolbox.core.model.CncFeature
 import com.cnc.toolbox.feature.cuttingspeeds.ui.CuttingSpeedsFeature
 import com.cnc.toolbox.feature.gcode.ui.GCodeFeature
@@ -24,7 +25,8 @@ object FeatureRegistry {
         NavFeatureItem(CuttingSpeedsFeature, Icons.Default.Speed, true),
         NavFeatureItem(ThreadsFeature, Icons.Default.Build, true),
         NavFeatureItem(GeometryFeature, Icons.Default.Adjust, true),
-        NavFeatureItem(GCodeFeature, Icons.Default.Code, true)
+        NavFeatureItem(GCodeFeature, Icons.Default.Code, true),
+        NavFeatureItem(AiAssistantFeature, Icons.Default.SmartToy, false) // В стоке ВЫКЛЮЧЕНО
     )
 
     private val _featuresState = MutableStateFlow(allFeatures)
@@ -32,7 +34,19 @@ object FeatureRegistry {
 
     fun toggleFeature(id: String) {
         _featuresState.value = _featuresState.value.map { item ->
-            if (item.feature.id == id) item.copy(isEnabled = !item.isEnabled) else item
+            if (item.feature.id == id) {
+                val nextState = !item.isEnabled
+                if (id == "ai_assistant") {
+                    AppSettingsState.setAiAssistantEnabled(nextState)
+                }
+                item.copy(isEnabled = nextState)
+            } else item
+        }
+    }
+
+    fun setFeatureEnabled(id: String, enabled: Boolean) {
+        _featuresState.value = _featuresState.value.map { item ->
+            if (item.feature.id == id) item.copy(isEnabled = enabled) else item
         }
     }
 }

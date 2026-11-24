@@ -13,6 +13,7 @@ import com.cnc.toolbox.core.ui.theme.CncTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppSettingsState.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             val themeMode by AppSettingsState.themeMode.collectAsState()

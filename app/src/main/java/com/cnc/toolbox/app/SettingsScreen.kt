@@ -1,21 +1,33 @@
 package com.cnc.toolbox.app
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cnc.toolbox.app.ai.MistralApiClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 enum class AppThemeMode(val titleRu: String) {
     AMOLED_BLACK("AMOLED Черный (100% Black)"),
@@ -31,12 +43,57 @@ object AppSettingsState {
     private val _useDynamicColors = MutableStateFlow(true)
     val useDynamicColors = _useDynamicColors.asStateFlow()
 
-    fun setThemeMode(mode: AppThemeMode) {
-        _themeMode.value = mode
+    // Настройки Mistral AI (в стоке отключено и пусто)
+    private val _isAiAssistantEnabled = MutableStateFlow(false)
+    val isAiAssistantEnabled = _isAiAssistantEnabled.asStateFlow()
+
+    private val _mistralApiKey = MutableStateFlow("")
+    val mistralApiKey = _mistralApiKey.asStateFlow()
+
+    private val _selectedAiModel = MutableStateFlow("codestral-latest")
+    val selectedAiModel = _selectedAiModel.asStateFlow()
+
+    private const val PREFS_NAME = "cnc_toolbox_prefs"
+
+    fun init(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _mistralApiKey.value = prefs.getString("mistral_api_key", "") ?: ""
+        _isAiAssistantEnabled.value = prefs.getBoolean("is_ai_enabled", false)
+        _selectedAiModel.value = prefs.getString("selected_ai_model", "codestral-latest") ?: "codestral-latest"
+        _useDynamicColors.value = prefs.getBoolean("dynamic_colors", true)
+
+        val savedTheme = prefs.getString("theme_mode", AppThemeMode.AMOLED_BLACK.name)
+        _themeMode.value = try {
+            AppThemeMode.valueOf(savedTheme ?: AppThemeMode.AMOLED_BLACK.name)
+        } catch (e: Exception) {
+            AppThemeMode.AMOLED_BLACK
+        }
     }
 
-    fun setDynamicColors(enabled: Boolean) {
+    fun setThemeMode(mode: AppThemeMode, context: Context? = null) {
+        _themeMode.value = mode
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putString("theme_mode", mode.name)?.apply()
+    }
+
+    fun setDynamicColors(enabled: Boolean, context: Context? = null) {
         _useDynamicColors.value = enabled
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putBoolean("dynamic_colors", enabled)?.apply()
+    }
+
+    fun setAiAssistantEnabled(enabled: Boolean, context: Context? = null) {
+        _isAiAssistantEnabled.value = enabled
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putBoolean("is_ai_enabled", enabled)?.apply()
+        FeatureRegistry.setFeatureEnabled("ai_assistant", enabled)
+    }
+
+    fun setMistralApiKey(key: String, context: Context? = null) {
+        _mistralApiKey.value = key
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putString("mistral_api_key", key)?.apply()
+    }
+
+    fun setSelectedAiModel(model: String, context: Context? = null) {
+        _selectedAiModel.value = model
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putString("selected_ai_model", model)?.apply()
     }
 }
 
@@ -46,9 +103,28 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     val currentTheme by AppSettingsState.themeMode.collectAsState()
     val dynamicColors by AppSettingsState.useDynamicColors.collectAsState()
     val features by FeatureRegistry.featuresState.collectAsState()
+
+    val isAiEnabled by AppSettingsState.isAiAssistantEnabled.collectAsState()
+    val currentApiKey by AppSettingsState.mistralApiKey.collectAsState()
+    val currentModel by AppSettingsState.selectedAiModel.collectAsState()
+
+    var keyInput by remember(currentApiKey) { mutableStateOf(currentApiKey) }
+    var isKeyVisible by remember { mutableStateOf(false) }
+    var testStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var isTestingConnection by remember { mutableStateOf(false) }
+
+    val availableModels = listOf(
+        "codestral-latest" to "Codestral 22B (Рекомендуется: код, циклы, макросы Fanuc/Sinumerik)",
+        "ministral-14b-latest" to "Ministral 14B (Быстрая модель для консультаций и алармов)",
+        "mistral-small-latest" to "Mistral Small (Сбалансированная модель)",
+        "mistral-medium-latest" to "Mistral Medium (Углублённый инженерный анализ)"
+    )
 
     Scaffold(
         topBar = {
@@ -71,7 +147,134 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Раздел оформления
+            // 1. ИИ ПОМОЩНИК (MISTRAL AI)
+            Text(
+                "ИИ-Помощник (Mistral AI)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Включить ИИ-помощника", fontWeight = FontWeight.Bold)
+                            Text("Облачные консультации по стойкам, ошибкам и макросам", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = isAiEnabled,
+                            onCheckedChange = { AppSettingsState.setAiAssistantEnabled(it, context) }
+                        )
+                    }
+
+                    if (isAiEnabled) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                        // Поле ввода ключа
+                        Text("Mistral API Key:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = keyInput,
+                            onValueChange = {
+                                keyInput = it
+                                AppSettingsState.setMistralApiKey(it.trim(), context)
+                                testStatus = null
+                            },
+                            placeholder = { Text("Вставьте ключ из mistral.ai") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { isKeyVisible = !isKeyVisible }) {
+                                    Icon(
+                                        imageVector = if (isKeyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = "Показать/скрыть ключ"
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        )
+
+                        // Выбор модели
+                        Text("Модель нейросети:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            availableModels.forEach { (modelId, desc) ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    RadioButton(
+                                        selected = currentModel == modelId,
+                                        onClick = { AppSettingsState.setSelectedAiModel(modelId, context) }
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Column {
+                                        Text(modelId, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(desc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+                                    }
+                                }
+                            }
+                        }
+
+                        // Кнопка проверки ключа
+                        Button(
+                            onClick = {
+                                isTestingConnection = true
+                                testStatus = null
+                                scope.launch {
+                                    val res = MistralApiClient.testConnection(keyInput.trim(), currentModel)
+                                    isTestingConnection = false
+                                    res.onSuccess { msg ->
+                                        testStatus = true to msg
+                                    }.onFailure { err ->
+                                        testStatus = false to (err.message ?: "Ошибка подключения")
+                                    }
+                                }
+                            },
+                            enabled = keyInput.isNotBlank() && !isTestingConnection,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (isTestingConnection) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Проверка связи...")
+                            } else {
+                                Text("Проверить подключение к API")
+                            }
+                        }
+
+                        testStatus?.let { (success, msg) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (success) Icons.Default.CheckCircle else Icons.Default.Error,
+                                    contentDescription = null,
+                                    tint = if (success) Color(0xFF52B788) else Color(0xFFFF6B6B)
+                                )
+                                Text(
+                                    text = msg,
+                                    fontSize = 12.sp,
+                                    color = if (success) Color(0xFF52B788) else Color(0xFFFF6B6B)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. ТЕМА И ОФОРМЛЕНИЕ
             Text("Тема и оформление", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
             Card(
@@ -89,7 +292,7 @@ fun SettingsScreen(
                         ) {
                             RadioButton(
                                 selected = currentTheme == mode,
-                                onClick = { AppSettingsState.setThemeMode(mode) }
+                                onClick = { AppSettingsState.setThemeMode(mode, context) }
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(mode.titleRu, fontSize = 14.sp)
@@ -109,13 +312,13 @@ fun SettingsScreen(
                         }
                         Switch(
                             checked = dynamicColors,
-                            onCheckedChange = { AppSettingsState.setDynamicColors(it) }
+                            onCheckedChange = { AppSettingsState.setDynamicColors(it, context) }
                         )
                     }
                 }
             }
 
-            // Раздел включения/отключения модулей
+            // 3. РАЗДЕЛ ВКЛЮЧЕНИЯ/ОТКЛЮЧЕНИЯ МОДУЛЕЙ
             Text("Включение и отключение модулей", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
             Card(
@@ -146,7 +349,7 @@ fun SettingsScreen(
                 }
             }
 
-            // О приложении
+            // 4. О ПРИЛОЖЕНИИ
             Text("О комбайне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
             Card(
@@ -155,10 +358,11 @@ fun SettingsScreen(
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CNC Machinist Toolbox v1.0", fontWeight = FontWeight.Black, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("CNC Machinist Toolbox v1.1", fontWeight = FontWeight.Black, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
                     Text("• Стандарты: ГОСТ 25346-89, ГОСТ 25347-82, ISO 286-1/2, ASME B4.1", fontSize = 13.sp)
-                    Text("• Движок: Нативный Kotlin + Jetpack Compose (0% оверхеда Unity)", fontSize = 13.sp)
-                    Text("• Офлайн 100%: Никаких трекеров, интернета и рекламы", fontSize = 13.sp)
+                    Text("• Стойки: Fanuc, Haas, Siemens Sinumerik, Heidenhain", fontSize = 13.sp)
+                    Text("• Движок: Нативный Kotlin + Jetpack Compose", fontSize = 13.sp)
+                    Text("• Безопасность: Ключ API хранится только локально в защищенном хранилище вашего устройства", fontSize = 13.sp)
                 }
             }
         }
