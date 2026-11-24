@@ -1,9 +1,11 @@
 package com.cnc.toolbox.app
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.cnc.toolbox.app.ai.AiAssistantFeature
+import com.cnc.toolbox.app.docs.DocsReaderFeature
 import com.cnc.toolbox.core.model.CncFeature
 import com.cnc.toolbox.feature.cuttingspeeds.ui.CuttingSpeedsFeature
 import com.cnc.toolbox.feature.gcode.ui.GCodeFeature
@@ -26,6 +28,7 @@ object FeatureRegistry {
         NavFeatureItem(ThreadsFeature, Icons.Default.Build, true),
         NavFeatureItem(GeometryFeature, Icons.Default.Adjust, true),
         NavFeatureItem(GCodeFeature, Icons.Default.Code, true),
+        NavFeatureItem(DocsReaderFeature, Icons.AutoMirrored.Filled.MenuBook, true),
         NavFeatureItem(AiAssistantFeature, Icons.Default.SmartToy, false) // В стоке ВЫКЛЮЧЕНО
     )
 

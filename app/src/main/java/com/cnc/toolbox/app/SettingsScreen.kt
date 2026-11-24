@@ -53,6 +53,10 @@ object AppSettingsState {
     private val _selectedAiModel = MutableStateFlow("codestral-latest")
     val selectedAiModel = _selectedAiModel.asStateFlow()
 
+    // Адрес RAG-сервера и каталога мануалов
+    private val _backendUrl = MutableStateFlow("https://cnc.3dvex.ru")
+    val backendUrl = _backendUrl.asStateFlow()
+
     private const val PREFS_NAME = "cnc_toolbox_prefs"
 
     fun init(context: Context) {
@@ -60,6 +64,7 @@ object AppSettingsState {
         _mistralApiKey.value = prefs.getString("mistral_api_key", "") ?: ""
         _isAiAssistantEnabled.value = prefs.getBoolean("is_ai_enabled", false)
         _selectedAiModel.value = prefs.getString("selected_ai_model", "codestral-latest") ?: "codestral-latest"
+        _backendUrl.value = prefs.getString("backend_url", "https://cnc.3dvex.ru") ?: "https://cnc.3dvex.ru"
         _useDynamicColors.value = prefs.getBoolean("dynamic_colors", true)
 
         val savedTheme = prefs.getString("theme_mode", AppThemeMode.AMOLED_BLACK.name)
@@ -95,6 +100,11 @@ object AppSettingsState {
         _selectedAiModel.value = model
         context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putString("selected_ai_model", model)?.apply()
     }
+
+    fun setBackendUrl(url: String, context: Context? = null) {
+        _backendUrl.value = url
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putString("backend_url", url)?.apply()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,8 +123,10 @@ fun SettingsScreen(
     val isAiEnabled by AppSettingsState.isAiAssistantEnabled.collectAsState()
     val currentApiKey by AppSettingsState.mistralApiKey.collectAsState()
     val currentModel by AppSettingsState.selectedAiModel.collectAsState()
+    val currentBackendUrl by AppSettingsState.backendUrl.collectAsState()
 
     var keyInput by remember(currentApiKey) { mutableStateOf(currentApiKey) }
+    var backendUrlInput by remember(currentBackendUrl) { mutableStateOf(currentBackendUrl) }
     var isKeyVisible by remember { mutableStateOf(false) }
     var testStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var isTestingConnection by remember { mutableStateOf(false) }
@@ -269,6 +281,55 @@ fun SettingsScreen(
                                     color = if (success) Color(0xFF52B788) else Color(0xFFFF6B6B)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            // СЕРВЕР ДОКУМЕНТАЦИИ И RAG БАЗЫ ЗНАНИЙ
+            Text("Сервер базы знаний и мануалов", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Адрес сервиса документации и RAG (Qdrant + FastAPI):",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedTextField(
+                        value = backendUrlInput,
+                        onValueChange = {
+                            backendUrlInput = it
+                            AppSettingsState.setBackendUrl(it.trim(), context)
+                        },
+                        placeholder = { Text("https://cnc.3dvex.ru") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "По умолчанию: https://cnc.3dvex.ru",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        TextButton(
+                            onClick = {
+                                backendUrlInput = "https://cnc.3dvex.ru"
+                                AppSettingsState.setBackendUrl("https://cnc.3dvex.ru", context)
+                            }
+                        ) {
+                            Text("Сброс", fontSize = 12.sp)
                         }
                     }
                 }

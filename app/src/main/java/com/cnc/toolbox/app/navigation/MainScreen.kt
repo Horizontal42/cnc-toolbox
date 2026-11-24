@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import com.cnc.toolbox.app.FeatureRegistry
 import com.cnc.toolbox.app.SettingsScreen
 import com.cnc.toolbox.app.ai.AiAssistantScreen
+import com.cnc.toolbox.app.docs.DocsReaderScreen
 import com.cnc.toolbox.feature.cuttingspeeds.ui.CuttingSpeedsScreen
 import com.cnc.toolbox.feature.gcode.ui.GCodeScreen
 import com.cnc.toolbox.feature.geometry.ui.GeometryScreen
@@ -112,6 +113,7 @@ fun MainScreen() {
                 "threads" -> ThreadsScreen()
                 "geometry" -> GeometryScreen()
                 "gcode" -> GCodeScreen()
+                "docs" -> DocsReaderScreen(onNavigateToSettings = { inSettings = true })
                 "ai_assistant" -> AiAssistantScreen(onNavigateToSettings = { inSettings = true })
                 else -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
