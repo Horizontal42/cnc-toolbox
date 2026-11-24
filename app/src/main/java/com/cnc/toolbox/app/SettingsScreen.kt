@@ -89,7 +89,7 @@ object AppSettingsState {
     fun setAiAssistantEnabled(enabled: Boolean, context: Context? = null) {
         _isAiAssistantEnabled.value = enabled
         context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.putBoolean("is_ai_enabled", enabled)?.apply()
-        FeatureRegistry.setFeatureEnabled("ai_assistant", enabled)
+        FeatureRegistry.setFeatureEnabled("ai_assistant", enabled, context)
     }
 
     fun setMistralApiKey(key: String, context: Context? = null) {
@@ -401,7 +401,7 @@ fun SettingsScreen(
                             }
                             Switch(
                                 checked = item.isEnabled,
-                                onCheckedChange = { FeatureRegistry.toggleFeature(item.feature.id) }
+                                onCheckedChange = { FeatureRegistry.toggleFeature(item.feature.id, context) }
                             )
                         }
                         if (idx < features.lastIndex) {

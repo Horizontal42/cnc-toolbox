@@ -40,9 +40,10 @@ fun MainScreen() {
         inSettings = false
     }
 
-    // 2. Если пользователь на вкладке, отличной от первой - вернуться на первую
-    BackHandler(enabled = !inSettings && selectedRoute != "tolerances") {
-        selectedRoute = "tolerances"
+    // 2. Если пользователь на вкладке, отличной от первой - вернуться на первую активную
+    val defaultRoute = enabledFeatures.firstOrNull()?.feature?.route ?: "tolerances"
+    BackHandler(enabled = !inSettings && selectedRoute != defaultRoute) {
+        selectedRoute = defaultRoute
     }
 
     if (inSettings) {

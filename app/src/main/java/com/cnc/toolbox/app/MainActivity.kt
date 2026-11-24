@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettingsState.init(applicationContext)
+        FeatureRegistry.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             val themeMode by AppSettingsState.themeMode.collectAsState()
