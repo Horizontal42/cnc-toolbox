@@ -53,8 +53,8 @@ object AppSettingsState {
     private val _selectedAiModel = MutableStateFlow("codestral-latest")
     val selectedAiModel = _selectedAiModel.asStateFlow()
 
-    // Адрес RAG-сервера и каталога мануалов
-    private val _backendUrl = MutableStateFlow("https://cnc.3dvex.ru")
+    // Адрес опционального RAG-сервера (BYO-бэкенд)
+    private val _backendUrl = MutableStateFlow("")
     val backendUrl = _backendUrl.asStateFlow()
 
     private const val PREFS_NAME = "cnc_toolbox_prefs"
@@ -65,7 +65,7 @@ object AppSettingsState {
         _isAiAssistantEnabled.value = prefs.getBoolean("is_ai_enabled", false)
         FeatureRegistry.setFeatureEnabled("ai_assistant", _isAiAssistantEnabled.value)
         _selectedAiModel.value = prefs.getString("selected_ai_model", "codestral-latest") ?: "codestral-latest"
-        _backendUrl.value = prefs.getString("backend_url", "https://cnc.3dvex.ru") ?: "https://cnc.3dvex.ru"
+        _backendUrl.value = prefs.getString("backend_url", "") ?: ""
         _useDynamicColors.value = prefs.getBoolean("dynamic_colors", true)
 
         val savedTheme = prefs.getString("theme_mode", AppThemeMode.AMOLED_BLACK.name)
@@ -308,7 +308,7 @@ fun SettingsScreen(
                             backendUrlInput = it
                             AppSettingsState.setBackendUrl(it.trim(), context)
                         },
-                        placeholder = { Text("https://cnc.3dvex.ru") },
+                        placeholder = { Text("https://your-rag-server.example.com") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -320,17 +320,17 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "По умолчанию: https://cnc.3dvex.ru",
+                            text = "Опционально: укажите свой RAG-сервер",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.outline
                         )
                         TextButton(
                             onClick = {
-                                backendUrlInput = "https://cnc.3dvex.ru"
-                                AppSettingsState.setBackendUrl("https://cnc.3dvex.ru", context)
+                                backendUrlInput = ""
+                                AppSettingsState.setBackendUrl("", context)
                             }
                         ) {
-                            Text("Сброс", fontSize = 12.sp)
+                            Text("Очистить", fontSize = 12.sp)
                         }
                     }
                 }
