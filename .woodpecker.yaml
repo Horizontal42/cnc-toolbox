@@ -6,5 +6,6 @@ steps:
   - name: android-test-and-build
     image: ghcr.io/cirruslabs/android-sdk:35
     commands:
+      - sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
       - chmod +x gradlew
       - ./gradlew testDebugUnitTest assembleDebug --no-daemon
