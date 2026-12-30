@@ -1,0 +1,9 @@
+when:
+  - event: [push, pull_request, manual]
+
+steps:
+  - name: android-test-and-build
+    image: ghcr.io/cirruslabs/android-sdk:35
+    commands:
+      - chmod +x gradlew
+      - ./gradlew testDebugUnitTest assembleDebug --no-daemon
